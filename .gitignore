@@ -1,0 +1,9 @@
+data/
+output/
+ext/
+.venv/
+__pycache__/
+*.pkl
+*.zip
+*.pyc
+.env

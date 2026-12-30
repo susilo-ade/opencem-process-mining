@@ -1,0 +1,148 @@
+# =====================================================================
+# Konfigurasi pipeline Process Mining + RPA microgrid PV-baterai (OpenCEM)
+# Semua path relatif terhadap folder tempat run_pipeline.py dijalankan.
+# =====================================================================
+
+paths:
+  data_dir: data                 # berisi data/measurements/*.csv dan data/context/*.csv
+  output_dir: output             # semua hasil ditulis di sini
+  simulator_src: ext/opencem_simulator/src   # hasil scripts/setup_simulator.sh
+
+timezone: Asia/Shanghai          # waktu lokal Shenzhen (+08:00)
+
+period:
+  start: 2025-07-12              # tanggal lokal (inklusif)
+  end: 2026-04-12                # tanggal lokal (inklusif)
+
+inverters: [1, 2]
+
+preprocess:
+  resample: 1min
+  ffill_limit_min: 5             # celah data <= 5 menit diisi nilai terakhir
+  coverage_min: 0.80             # case masuk analisis jika >= 80% menit teramati
+  export_csv: true               # tulis states_1min.csv.gz (matikan untuk run lebih cepat)
+
+# ---------------------------------------------------------------------
+# Event abstraction berbasis aturan (rule-based state detection)
+# Pasangan on/off = histeresis; debounce = durasi minimum suatu state (menit)
+# ---------------------------------------------------------------------
+abstraction:
+  pv_on_w: 50
+  pv_off_w: 20
+  grid_on_w: 50                  # kolom linepowerw_a = daya dari grid
+  grid_off_w: 20
+  high_load_on_w: 800            # kolom outsumw = beban
+  high_load_off_w: 600
+  batt_charge_a: -2.0            # battcurr < -2 A  -> charge (negatif = charge)
+  batt_discharge_a: 2.0          # battcurr >  2 A  -> discharge
+  soc_full_on: 95
+  soc_full_off: 94
+  soc_low_on: 30
+  soc_low_off: 31
+  debounce_min:
+    pv: 10
+    grid: 5
+    load: 10
+    batt: 3
+  synthetic_initial_event: true  # event awal tiap case = mode baterai pukul 00:00
+
+context:
+  merge_gap_min: 30              # log konteks yang berdekatan digabung jadi satu episode
+  gpu_keywords: [gpu, cuda, cnn, lstm, train, epoch, fitting]
+  effort_field: llm_estimated_task_effort   # low/medium/high dari dataset OpenCEM
+  effort_weights: {low: 0.3, medium: 0.6, high: 1.0}
+
+kmeans:
+  k: 6
+  k_range: [2, 10]               # untuk tabel elbow
+  features: [pv1power, battcurr, linepowerw_a, outsumw, battsoc]
+  sample_minutes: 200000         # sampel untuk fitting (hemat memori)
+  min_run_min: 10                # debounce perubahan klaster
+  seed: 42
+
+discovery:
+  im_noise: 0.2
+  hm_dependency: 0.9
+
+conformance:
+  workers: auto                  # auto = jumlah thread CPU - 2 (dibatasi RAM); atau angka, mis. 8
+  timeout_per_trace_s: 600
+  sample_traces: 0               # 0 = semua trace; >0 = sampel per inverter
+  project_to_sop_alphabet: true  # aktivitas di luar SOP (mis. High Load) dibuang sebelum alignment
+
+# ---------------------------------------------------------------------
+# Aturan operasi R1-R5 (pemeriksaan berbasis nilai, per menit)
+# ---------------------------------------------------------------------
+rules:
+  soc_min_limit: 20              # R3: SOC di bawah batas bawah
+  soc_tolerance: 0.5             # SOC tepat di batas (mis. 19.99 di simulasi) tidak dihitung
+  pv_surplus_margin_w: 50        # PV surplus = pv1power > outsumw + margin
+  min_minutes_per_case: 5        # case dihitung melanggar jika total pelanggaran >= 5 menit
+
+drift:
+  breakpoints:                   # pemisah periode analisis drift
+    1: ["2025-08-30"]
+    2: ["2026-01-01"]
+
+# ---------------------------------------------------------------------
+# Tarif listrik TOU (asumsi): pembagian jam mengikuti kebijakan seragam
+# Provinsi Guangdong (粤发改价格〔2021〕331号): puncak 10-12 & 14-19,
+# lembah 0-8, sisanya flat; rasio puncak:flat:lembah = 1.7 : 1 : 0.38.
+# Harga flat di bawah hanyalah ASUMSI. Ganti dengan tarif resmi
+# Shenzhen yang Anda pakai di paper.
+# ---------------------------------------------------------------------
+tariff:
+  currency: CNY
+  flat_price_per_kwh: 0.65
+  ratios: {peak: 1.7, flat: 1.0, valley: 0.38}
+  peak_hours: [10, 11, 14, 15, 16, 17, 18]
+  valley_hours: [0, 1, 2, 3, 4, 5, 6, 7]
+  critical_peak:                 # puncak kritis +25% (Jul-Sep), opsional
+    enabled: true
+    months: [7, 8, 9]
+    hours: [11, 15, 16]
+    uplift: 0.25
+
+# ---------------------------------------------------------------------
+# Bot RPA penjadwal pengisian grid (skenario C: tanpa konteks, tujuan biaya)
+# ---------------------------------------------------------------------
+battery:
+  capacity_kwh: 10.24            # 51.2 V x 200 Ah
+  min_soc: 0.20
+  max_soc: 1.00
+  max_grid_charge_w: 2500
+  charge_efficiency: 0.95
+  discharge_efficiency: 0.95
+  inverter_own_load_w: 30
+
+bot:
+  decision_hour: 16              # bot berjalan pukul 16:00 waktu lokal
+  horizon_h: 24
+  history_days: 28               # riwayat untuk prediksi beban
+  pv_history_days: 7             # riwayat untuk prediksi PV (persistence)
+  planner: lp                    # lp (default, optimasi biaya) | rule (aturan sederhana)
+  soc_target: 0.95
+  safety_margin: 0.10            # cadangan energi 10% di atas prediksi defisit
+  # fallback: jika prediksi gagal, bot tidak memasang jadwal grid (inverter = PV-first)
+  executor: dry_run              # dry_run | simulator | modbus
+  modbus:                        # isi peta register SPI4880 Anda sebelum mode modbus dipakai
+    port: /dev/ttyUSB0
+    baudrate: 9600
+    unit_id: 1
+    registers: {}                # contoh: {charge_start_hour: 0x0000, charge_end_hour: 0x0000, grid_charge_current_a: 0x0000}
+  notify:
+    log_file: output/rpa/notifications.log
+    webhook_url: ""              # opsional (Telegram/Slack/Teams); kosong = nonaktif
+
+# ---------------------------------------------------------------------
+# Evaluasi: event log as-is (data nyata) vs hasil simulasi bot C,
+# keduanya dicek terhadap SOP PV-first pada hari & inverter yang sama.
+# ---------------------------------------------------------------------
+simulation:
+  inverters: [1, 2]              # bot C tidak memakai konteks -> bisa kedua inverter
+  start: 2025-10-01
+  end: 2026-01-10
+  step_s: 60
+  parallel: true                 # simulasi per inverter berjalan bersamaan
+  warmup_days: 1                 # hari pertama dibuang dari perbandingan: sebelum keputusan
+                                 # pertama bot (16:00) belum ada jadwal, dan SOC awal = data nyata

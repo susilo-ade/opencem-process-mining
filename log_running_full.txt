@@ -1,0 +1,109 @@
+PS C:\SEMESTER 7\Mining Process\pv-pm-rpa-revisi> python run_pipeline.py                
+22:44:21 | INFO    | CPU: 12 thread logis -> 10 proses paralel
+22:44:23 | INFO    | [1/9] Preprocessing 2025-07-12 .. 2026-04-12
+22:44:23 | INFO    |   membaca 2025-07-a.csv
+22:44:23 | INFO    |   membaca 2025-07-b.csv
+22:44:23 | INFO    |   membaca 2025-08-a.csv
+22:44:23 | INFO    |   membaca 2025-08-b.csv
+22:44:23 | INFO    |   membaca 2025-09-a.csv
+22:44:24 | INFO    |   membaca 2025-09-b.csv
+22:44:24 | INFO    |   membaca 2025-10-a.csv
+22:44:24 | INFO    |   membaca 2025-10-b.csv
+22:44:24 | INFO    |   membaca 2025-11-a.csv
+22:44:25 | INFO    |   membaca 2025-11-b.csv
+22:44:26 | INFO    |   membaca 2025-12-a.csv
+22:44:26 | INFO    |   membaca 2025-12-b.csv
+22:44:27 | INFO    |   membaca 2026-01-a.csv
+22:44:28 | INFO    |   membaca 2026-01-b.csv
+22:44:29 | INFO    |   membaca 2026-02-a.csv
+22:44:30 | INFO    |   membaca 2026-02-b.csv
+22:44:31 | INFO    |   membaca 2026-03-a.csv
+22:44:31 | INFO    |   membaca 2026-03-b.csv
+22:44:32 | INFO    |   membaca 2026-04-a.csv
+22:44:34 | INFO    |   2734345 baris measurement dibaca
+22:44:45 | INFO    |   states_1min: 396000 menit x 2 inverter
+22:44:45 | INFO    | [2/9] Event abstraction (rule-based) + event konteks
+22:44:50 | INFO    |   20446 event, 550 case (309 masuk analisis, coverage >= 80%)
+22:44:50 | INFO    | [3/9] Event abstraction k-means
+22:44:59 | INFO    |   2601 event k-means pada 242 case
+22:44:59 | INFO    | [4/9] Process discovery + kualitas model
+22:45:06 | INFO    |   rule | Inductive Miner (noise=0.2)
+22:45:27 | INFO    |     pool alignment: 10 proses
+23:37:29 | INFO    |     alignment 309 trace (286 varian unik, 10 proses) selesai dalam 3122.2 s
+23:37:30 | INFO    |   rule | Heuristic Miner (dep=0.9)
+07:18:41 | INFO    |     alignment 309 trace (286 varian unik, 10 proses) selesai dalam 27664.0 s
+07:18:43 | INFO    |   kmeans | Inductive Miner (noise=0.2)
+07:18:56 | INFO    |     alignment 242 trace (117 varian unik, 10 proses) selesai dalam 3.5 s
+07:18:56 | INFO    |   kmeans | Heuristic Miner (dep=0.9)
+07:18:58 | INFO    |     alignment 242 trace (117 varian unik, 10 proses) selesai dalam 0.5 s
+07:18:58 | INFO    | 
+                               model  fitness_align  precision_tbr  generalization  simplicity
+  rule | Inductive Miner (noise=0.2)          0.961          0.181           0.914       0.624
+    rule | Heuristic Miner (dep=0.9)          0.722          0.676           0.860       0.563
+kmeans | Inductive Miner (noise=0.2)          0.991          0.315           0.917       0.644
+  kmeans | Heuristic Miner (dep=0.9)          0.512          0.750           0.813       0.600
+07:18:58 | INFO    | [5/9] Conformance checking terhadap SOP PV-first
+07:19:00 | INFO    |   sop_pv_first
+07:19:05 | INFO    |     alignment 309 trace (286 varian unik, 10 proses) selesai dalam 5.2 s
+07:19:05 | INFO    | 
+         sop inverter  n_cases  n_aligned  mean_fitness  pct_perfect_fit  mean_log_moves  mean_model_moves
+sop_pv_first        1      158        158         0.794              2.5            5.06              1.98
+sop_pv_first        2      151        151         0.719              2.6            5.75              2.02
+sop_pv_first      all      309        309         0.791              NaN             NaN               NaN
+07:19:05 | INFO    | [6/9] Aturan R1-R5, performa, varian, drift
+07:19:06 | INFO    | 
+                                pct_cases
+R1_grid_charge_while_pv               8.7
+R2_grid_import_soc_not_low           96.4
+R3_soc_below_min                      7.1
+R4_discharge_with_pv_surplus         20.7
+R5_grid_import_with_pv_surplus        7.1
+07:19:06 | INFO    |   varian: {1: 154, 2: 132}
+07:19:06 | INFO    | [8/9] Simulasi bot C di simulator OpenCEM (+ [9/9] re-mining vs SOP PV-first, banding as-is)
+07:19:07 | INFO    |   2 inverter disimulasikan paralel (2 proses)
+07:20:11 | INFO    |   alignment as-is: 133 case
+07:20:14 | INFO    |     alignment 133 trace (115 varian unik, 10 proses) selesai dalam 2.7 s
+07:20:14 | INFO    |   INV1 selesai (34.4 s)
+07:20:14 | INFO    |   INV2 selesai (42.8 s)
+07:20:15 | INFO    |   total evaluasi 68.1 s
+inverter                            1                 2               all         
+log                             as-is    bot C    as-is    bot C    as-is    bot C
+n_days                         68.000   68.000   65.000   65.000  133.000  133.000
+mean_fitness                    0.812    0.828    0.639    0.812    0.728    0.820
+median_fitness                  0.819    0.833    0.773    0.871    0.810    0.842
+pct_perfect_fit                 0.000    0.000    0.000    0.000    0.000    0.000
+grid_import_episodes_per_day    4.100    1.040    4.050    1.540    4.080    1.290
+lm_grid_import_start_per_day    2.120    0.840    2.120    0.680    2.120    0.760
+mm_soc_low_per_day              1.990    0.210    1.920    0.680    1.950    0.440
+cost_per_day                    4.074    0.967    5.667    1.925    4.852    1.435
+grid_import_kwh_per_day         7.162    3.911   10.720    6.279    8.901    5.068
+grid_import_min_per_day       841.600  473.500  818.900  406.500  830.500  440.800
+grid_charge_kwh_per_day         1.096    2.107    1.681    2.475    1.382    2.287
+min_soc                        71.400   54.600   23.000   19.800   23.000   19.800
+R1_pct_cases                    1.500    0.000    0.000    1.500    0.800    0.800
+R2_pct_cases                  100.000  100.000  100.000   90.800  100.000   95.500
+R3_pct_cases                    0.000    0.000    0.000    0.000    0.000    0.000
+R4_pct_cases                   20.600    0.000   50.800   18.500   35.300    9.000
+R5_pct_cases                    0.000    0.000    0.000    1.500    0.000    0.800
+load_fc_mae_w                     NaN   28.800      NaN  377.600      NaN      NaN
+load_fc_rmse_w                    NaN   53.000      NaN  479.600      NaN      NaN
+n_plans                           NaN  102.000      NaN  102.000      NaN      NaN
+n_fallback                        NaN    0.000      NaN    0.000      NaN      NaN
+
+                                 0      1       2
+inverter                         1      2     all
+n_days                          68     65     133
+median_fitness_asis          0.819  0.773    0.81
+median_fitness_C             0.833  0.871   0.842
+mean_fitness_asis            0.812  0.639   0.728
+mean_fitness_C               0.828  0.812    0.82
+median_diff_C_minus_asis      0.02  0.123   0.059
+n_C_higher                      44     61     105
+n_equal                          0      0       0
+n_C_lower                       24      4      28
+W                            819.0   66.0  1339.0
+p_two_sided               0.030536    0.0     0.0
+p_C_greater               0.015268    0.0     0.0
+rank_biserial_r              0.302  0.938   0.699
+07:20:15 | INFO    | Ringkasan ditulis ke output\RINGKASAN.md
+07:20:15 | INFO    | Selesai dalam 515.9 menit. Hasil di C:\SEMESTER 7\Mining Process\pv-pm-rpa-revisi\output
